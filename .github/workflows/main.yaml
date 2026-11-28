@@ -29,8 +29,11 @@ jobs:
           - os: linux-intel
             runs-on: ubuntu-latest
           - os: linux-i686
-            # 32-bit x86 containers run natively on x86_64 hosts.
-            runs-on: ubuntu-latest
+            # 32-bit x86 containers run natively on x86_64 hosts. Not on
+            # ubuntu-latest (26.04) for now: its Docker 29.4.2 seccomp profile
+            # blocks socketcall, so 32-bit containers have no network
+            # (actions/runner-images#14790). Unpin once it ships Docker >= 29.4.3.
+            runs-on: ubuntu-24.04
             archs: i686
           - os: linux-arm
             runs-on: ubuntu-24.04-arm
