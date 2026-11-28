@@ -138,13 +138,17 @@ jobs:
             cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-
             cibw-cargo-${{ matrix.os }}-
 
-      - name: Cache cibuildwheel downloads
-        # Python installers, verified against hashes pinned in cibuildwheel.
+      - name: Cache cibuildwheel downloads and pip wheels
+        # Python installers (verified against hashes pinned in cibuildwheel), and
+        # pip's cache of wheels it built from source: maturin has no iOS wheels,
+        # so each iOS build otherwise compiles maturin (~3 min); PyYAML has no
+        # 3.15 wheels on macOS and Windows yet.
         if: github.event_name != 'release'
         uses: actions/cache@v4.3.0 # zizmor: ignore[cache-poisoning] skipped for releases via `if`
         with:
           path: ${{ runner.temp }}/cibw-cache
-          key: cibw-cache-${{ matrix.os }}-v4.3.5
+          key: cibw-cache-${{ matrix.os }}-v4.3.5-${{ hashFiles('pyproject.toml') }}
+          restore-keys: cibw-cache-${{ matrix.os }}-v4.3.5-
 
       - name: Set up Java for the Android testbed
         if: matrix.platform == 'android'
@@ -163,6 +167,7 @@ jobs:
           CIBW_PLATFORM: ${{ matrix.platform || 'auto' }}
           CIBW_ARCHS: ${{ matrix.archs || 'auto' }}
           CIBW_CACHE_PATH: ${{ runner.temp }}/cibw-cache
+          PIP_CACHE_DIR: ${{ runner.temp }}/cibw-cache/pip
           # Share a cargo registry and target directory with the Linux build
           # containers (CARGO_TARGET_DIR is set in pyproject.toml), so they don't
           # rebuild every dependency from scratch. Ignored on other platforms.
