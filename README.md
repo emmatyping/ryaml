@@ -94,7 +94,7 @@ assert docs[0]['a']['key'] is None
 ```
 
 `ryaml.load_all` will, as seen above, load multiple documents from a single file, and `ryaml.loads_all`
-does the same for a `str`. Both return a list.
+does the same for a `str`.
 
 ### Using ryaml with PyYAML
 
