@@ -62,18 +62,13 @@ mod _ryaml {
     }
 
     #[pyfunction]
-    fn loads_all(py: Python, str: Source) -> PyResult<Option<Py<PyAny>>> {
-        let input = str.into_input();
-        if input.is_empty() {
-            Ok(Some(Python::None(py)))
-        } else {
-            let mut loader = RSafeLoader::from_input(input);
-            let mut docs = Vec::new();
-            while loader.check_data(py)? {
-                docs.push(loader.get_data(py)?)
-            }
-            Ok(Some(PyList::new(py, docs)?.into()))
+    fn loads_all(py: Python, str: Source) -> PyResult<Py<PyList>> {
+        let mut loader = RSafeLoader::from_input(str.into_input());
+        let mut docs = Vec::new();
+        while loader.check_data(py)? {
+            docs.push(loader.get_data(py)?)
         }
+        Ok(PyList::new(py, docs)?.unbind())
     }
 
     #[pyfunction]

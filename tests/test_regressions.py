@@ -658,6 +658,40 @@ def test_byte_streams(data):
     assert outcome(ryaml.loads_all) == expected
 
 
+@requires_libyaml
+@pytest.mark.parametrize("source", [
+    pytest.param("", id="empty"),
+    pytest.param(b"", id="empty-bytes"),
+    pytest.param(" \n \n", id="whitespace"),
+    pytest.param(" \n\t\n", id="whitespace-tab"),
+    pytest.param("# comment\n", id="comment"),
+    pytest.param("---", id="document-start"),
+    pytest.param("...", id="document-end"),
+    pytest.param("--- ...", id="empty-document"),
+    pytest.param("﻿", id="bom"),
+    pytest.param(codecs.BOM_UTF8, id="bom-bytes"),
+])
+def test_empty_streams(source):
+    # A stream with no documents loads as [] (and loads() as None), however
+    # empty: load_all must not return None for "" just because it has no
+    # characters at all. Some of these are errors in libyaml ("..." with no
+    # document before it, a tab where indentation is expected).
+    def outcome(load):
+        try:
+            return repr(load(source))
+        except Exception as e:  # noqa: BLE001
+            return type(e).__name__
+    def open_file(s):
+        return io.BytesIO(s) if isinstance(s, bytes) else io.StringIO(s)
+    expected = outcome(lambda s: list(yaml.load_all(s, Loader=CSafeLoader)))
+    assert outcome(ryaml.loads_all) == expected
+    assert outcome(lambda s: ryaml.load_all(open_file(s))) == expected
+    assert outcome(lambda s: list(yaml.load_all(s, Loader=ryaml.RSafeLoader))) == expected
+    expected = outcome(lambda s: yaml.load(s, Loader=CSafeLoader))
+    assert outcome(ryaml.loads) == expected
+    assert outcome(lambda s: ryaml.load(open_file(s))) == expected
+
+
 def test_rsafeloader_uses_native_methods():
     # If these are not the extension's own methods, RSafeLoader silently falls
     # back to PyYAML's pure-Python BaseLoader (every scalar a string).

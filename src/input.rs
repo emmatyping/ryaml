@@ -98,11 +98,6 @@ impl Input {
         }
     }
 
-    /// No input at all: the native `loads_all("")` convention returns None.
-    pub fn is_empty(&self) -> bool {
-        self.text.is_empty() && self.error.is_none()
-    }
-
     fn pending_error(&self) -> Option<io::Error> {
         let error = self.error.as_ref()?;
         (self.position >= error.reported_at)
