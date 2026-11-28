@@ -139,7 +139,7 @@ jobs:
       id-token: write
     if: github.event_name == 'release' && github.event.action == 'published'
     steps:
-      - uses: actions/download-artifact@v5.0.0
+      - uses: actions/download-artifact@v8.0.2
         with:
           # unpacks all CIBW artifacts except pyodide into dist/
           pattern: "!cibw-wheels-pyodide-*"
