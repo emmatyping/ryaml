@@ -1,7 +1,7 @@
 exclude: (^tests/yaml-test-suite/|^fuzz/seed/)
 repos:
     -   repo: https://github.com/pre-commit/pre-commit-hooks
-        rev: v4.0.1
+        rev: 38b88246ccc552bffaaf54259d064beeee434539  # frozen: v4.0.1
         hooks:
         -   id: trailing-whitespace
         -   id: end-of-file-fixer
@@ -17,7 +17,11 @@ repos:
         -   id: fix-encoding-pragma
             args: ['--remove']
     -   repo: https://github.com/doublify/pre-commit-rust
-        rev: v1.0
+        rev: eeee35a89e69d5772bdee97db1a6a898467b686e  # frozen: v1.0
         hooks:
         -   id: fmt
         -   id: clippy
+    -   repo: https://github.com/zizmorcore/zizmor-pre-commit
+        rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+        hooks:
+        -   id: zizmor

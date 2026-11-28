@@ -111,24 +111,97 @@ test = [
     # 6.0.4 merge-key regression: yaml/pyyaml#953, #1013
     "pyyaml>=6.0.3,!=6.0.4",
 ]
+# Tools used in CI. Installed from the hash-pinned pylock.<env>.toml files
+# Hatch generates for the `lint` and `audit` environments below.
+lint = ["pre-commit>=4"]
+audit = ["pip-audit>=2.10"]
+
+[tool.uv]
+# Supply-chain cooldown: ignore releases newer than this.
+exclude-newer = "7 days"
+# TODO: add `no-build = true` (wheels only; uv still builds ryaml itself) once
+# PyYAML 6.0.5 ships: 6.0.3 has no CPython 3.15 wheels and 6.0.4 is excluded above.
+
+[tool.uv.pip]
+# Make Hatch's lockfiles valid on every platform, not just the one that ran `hatch lock`.
+universal = true
+
+[tool.hatch]
+# Generate hash-pinned PEP 751 lockfiles (pylock*.toml) for every environment.
+# Refresh with `hatch -e <env> lock --upgrade`.
+lock-envs = true
+
+# NOTE: with `locked = true` + uv, Hatch's `uv pip sync` uninstalls the
+# editable project after installing it (https://github.com/pypa/hatch/issues/2372).
+# The `install-project` scripts below re-install it; drop them once that is fixed.
 
 [tool.hatch.envs.default]
+installer = "uv"
+# Inherited by the other non-internal envs: locks/pylock.<env>.toml.
+lock-filename = "locks/pylock.{env_name}.toml"
 dependency-groups = ["test"]
+
+[tool.hatch.envs.default.scripts]
+# Run `hatch run install-project` once after the environment is (re)created.
+install-project = "{env:HATCH_UV} pip install --quiet --editable ."
 
 [tool.hatch.envs.hatch-test]
 dependency-groups = ["test"]
 
+[tool.hatch.envs.hatch-test.scripts]
+install-project = "{env:HATCH_UV} pip install --quiet --editable ."
+run = ["install-project", "pytest{env:HATCH_TEST_ARGS:} {args}"]
+run-cov = ["install-project", "coverage run -m pytest{env:HATCH_TEST_ARGS:} {args}"]
+cov-combine = "coverage combine"
+cov-report = "coverage report"
+
+# uv only accepts lockfile names of the form pylock.<name>.toml with no dots in
+# <name>, and Hatch has no dot-free env-name placeholder, so map each matrix
+# Python explicitly.
+[tool.hatch.envs.hatch-test.overrides]
+matrix.python.lock-filename = [
+    { value = "locks/pylock.hatch-test-py3-10.toml", if = ["3.10"] },
+    { value = "locks/pylock.hatch-test-py3-11.toml", if = ["3.11"] },
+    { value = "locks/pylock.hatch-test-py3-12.toml", if = ["3.12"] },
+    { value = "locks/pylock.hatch-test-py3-13.toml", if = ["3.13"] },
+    { value = "locks/pylock.hatch-test-py3-14.toml", if = ["3.14"] },
+    { value = "locks/pylock.hatch-test-py3-14t.toml", if = ["3.14t"] },
+    { value = "locks/pylock.hatch-test-py3-15.toml", if = ["3.15"] },
+    { value = "locks/pylock.hatch-test-py3-15t.toml", if = ["3.15t"] },
+]
+
+[tool.hatch.envs.lint]
+python = "3.14"
+skip-install = true
+dependency-groups = ["lint"]
+
+[tool.hatch.envs.lint.scripts]
+run = "pre-commit run --all-files --show-diff-on-failure {args}"
+
+[tool.hatch.envs.audit]
+python = "3.14"
+skip-install = true
+dependency-groups = ["audit"]
+
+[tool.hatch.envs.audit.scripts]
+# Audit every committed lockfile in locks/
+run = "pip-audit --locked locks {args}"
+
 [tool.hatch.envs.fuzz]
+installer = "uv"
 extra-dependencies = [
-    "atheris"
+    "atheris",
+    "maturin>=1,<2",
 ]
 python = "3.13"
 platforms = ["linux"]
-# Since we need the rustc wrapper, install with sanitizer and fuzzer support
-# ourselves
-post-install-commands = [
-    "RUSTC_WRAPPER=./fuzz/sancov-rustc-wrapper.sh maturin develop --release",
-]
+# The project is built by the `build` script below (with the sancov rustc
+# wrapper for sanitizer and fuzzer support), not by Hatch.
+skip-install = true
 
 [tool.hatch.envs.fuzz.scripts]
-run = 'ASAN_OPTIONS="detect_leaks=0:allocator_may_return_null=1:handle_segv=0" LD_PRELOAD="$(python -c "import atheris; print(atheris.path())")/asan_with_fuzzer.so" python ./fuzz/run.py {args:fuzz/corpus fuzz/seed -fork=4 -max_len=1024}'
+build = 'PATH="$(dirname "{env:HATCH_UV}"):$PATH" RUSTC_WRAPPER=./fuzz/sancov-rustc-wrapper.sh maturin develop --release --uv'
+run = [
+    "build",
+    'ASAN_OPTIONS="detect_leaks=0:allocator_may_return_null=1:handle_segv=0" LD_PRELOAD="$(python -c "import atheris; print(atheris.path())")/asan_with_fuzzer.so" python ./fuzz/run.py {args:fuzz/corpus fuzz/seed -fork=4 -max_len=1024}',
+]

@@ -1,0 +1,11 @@
+# cargo-deny configuration: https://embarkstudios.github.io/cargo-deny/
+# CI runs `cargo deny --locked check advisories sources`.
+
+[advisories]
+# Fail on any RustSec advisory (vulnerable, unmaintained, unsound, or yanked).
+yanked = "deny"
+
+[sources]
+# Only allow crates from crates.io; no other registries or git dependencies.
+unknown-registry = "deny"
+unknown-git = "deny"
