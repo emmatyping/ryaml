@@ -155,6 +155,11 @@ run-cov = ["install-project", "coverage run -m pytest{env:HATCH_TEST_ARGS:} {arg
 cov-combine = "coverage combine"
 cov-report = "coverage report"
 
+# Explicit so the matrix follows requires-python instead of Hatch's built-in
+# default (which still includes 3.10).
+[[tool.hatch.envs.hatch-test.matrix]]
+python = ["3.15", "3.15t", "3.14", "3.14t", "3.13", "3.12", "3.11"]
+
 # uv only accepts lockfile names of the form pylock.<name>.toml with no dots in
 # <name>, and Hatch has no dot-free env-name placeholder, so map each matrix
 # Python explicitly.
