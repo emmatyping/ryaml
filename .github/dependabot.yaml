@@ -4,7 +4,20 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-  - package-ecosystem: pip
+    cooldown:
+      default-days: 7
+  # Also keeps .github/workflows/actions.lock in sync with workflow `uses:` bumps.
+  - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+# Python dependencies are locked in pylock*.toml, which Dependabot can't update.
+# Refresh them manually with `hatch -e <env> lock --upgrade`.
