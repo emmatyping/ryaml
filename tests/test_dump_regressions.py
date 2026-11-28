@@ -614,10 +614,16 @@ doc = [[s] * 1000 for _ in range(40)]
 # build reserves over 1 GiB of address space for its allocator at startup.
 limit = psutil.Process().memory_info().vms + (512 << 20)
 resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+# QEMU user-mode emulation accepts setrlimit(RLIMIT_AS) but doesn't apply it.
+if resource.getrlimit(resource.RLIMIT_AS)[0] != limit:
+    print("RLIMIT_AS not enforced")
+    raise SystemExit
 try:
     ryaml.dumps(doc)
 except MemoryError:
     print("MemoryError")
 """
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    if result.stdout.strip() == "RLIMIT_AS not enforced":
+        pytest.skip("RLIMIT_AS is not enforced here (e.g. QEMU user-mode emulation)")
     assert (result.returncode, result.stdout.strip()) == (0, "MemoryError"), result.stderr

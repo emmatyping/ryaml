@@ -1028,10 +1028,16 @@ def test_str_too_big_to_copy_raises_memoryerror():
 import resource, ryaml
 text = "a: " + "x" * (300 << 20)
 resource.setrlimit(resource.RLIMIT_AS, (500 << 20, 500 << 20))
+# QEMU user-mode emulation accepts setrlimit(RLIMIT_AS) but doesn't apply it.
+if resource.getrlimit(resource.RLIMIT_AS)[0] != 500 << 20:
+    print("RLIMIT_AS not enforced")
+    raise SystemExit
 try:
     ryaml.loads(text)
 except MemoryError:
     print("MemoryError")
 """
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    if result.stdout.strip() == "RLIMIT_AS not enforced":
+        pytest.skip("RLIMIT_AS is not enforced here (e.g. QEMU user-mode emulation)")
     assert (result.returncode, result.stdout.strip()) == (0, "MemoryError"), result.stderr
