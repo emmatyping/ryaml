@@ -14,7 +14,7 @@ Like PyYAML, this library implements the YAML 1.1 specification.
 
 ## Installation
 
-We ship binary wheels for Windows, Linux, and macOS, so as long as you are using Python 3.10+,
+We ship binary wheels for Windows, Linux, and macOS, so as long as you are using Python 3.11+,
 you can run:
 
 ```
@@ -38,7 +38,7 @@ $ git clone https://github.com/emmatyping/ryaml
 $ cd ryaml
 $ python -m pip install maturin
 $ maturin build --release --no-sdist
-# OR if you want an abi3 wheel (compatible with Python 3.10+)
+# OR if you want an abi3 wheel (compatible with Python 3.11+)
 $ maturin build --release --no-sdist --cargo-extra-args="--features=abi3"
 ```
 

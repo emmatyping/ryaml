@@ -9,7 +9,7 @@ name = "ryaml"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-abi3 = ["pyo3/abi3-py310"]
+abi3 = ["pyo3/abi3-py311"]
 
 [dependencies]
 libyaml-safer = { path = "./libyaml-safer"}
