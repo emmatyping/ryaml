@@ -14,8 +14,6 @@ repos:
         -   id: fix-byte-order-marker
         -   id: check-yaml
             args: ['--allow-multiple-documents']
-        -   id: fix-encoding-pragma
-            args: ['--remove']
     -   repo: https://github.com/doublify/pre-commit-rust
         rev: eeee35a89e69d5772bdee97db1a6a898467b686e  # frozen: v1.0
         hooks:
