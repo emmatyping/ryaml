@@ -112,10 +112,6 @@ print(yaml.dump(obj, Dumper=ryaml.RSafeDumper))
 # - hi
 ```
 
-Errors are raised as `ryaml.ReaderError`, `ScannerError`, `ParserError`, `ComposerError`, `ConstructorError`,
-`EmitterError`, `SerializerError` and `RepresenterError`. They all subclass `ryaml.InvalidYamlError` (a
-`ValueError`) and, when PyYAML is installed, the matching PyYAML exception, so `except yaml.YAMLError` works.
-
 ### Custom representers
 
 With PyYAML installed, register callbacks on `ryaml.RSafeDumper` or on a subclass
