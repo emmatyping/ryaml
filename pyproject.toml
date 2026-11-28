@@ -24,9 +24,12 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
     "Development Status :: 4 - Beta",
+    "Environment :: WebAssembly :: Emscripten",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Operating System :: MacOS",
+    "Operating System :: Android",
+    "Operating System :: iOS",
     "Typing :: Typed",
 ]
 
@@ -44,10 +47,20 @@ include = [
 ]
 
 [tool.cibuildwheel]
-skip = "*-win32"
+# rustup has no native Rust toolchain for musl on i686 or armv7, and no
+# standard library at all for s390x musl.
+skip = "*-musllinux_{i686,armv7l,s390x}"
 test-groups = ["test"]
 test-command = "python -m pytest {project}/tests"
+# These architectures run under QEMU, where the suite takes several minutes per
+# wheel, so only test one regular and one free-threaded build of each.
+test-skip = "cp31[1235]*-*linux_{armv7l,ppc64le,s390x,riscv64}"
 build-verbosity = 1
+
+[tool.cibuildwheel.linux]
+# Hypothesis drops its per-example deadline when CI is set (as it already is
+# for the macOS and Windows tests); emulated tests can't keep to it.
+environment-pass = ["CI"]
 
 [tool.cibuildwheel.macos.environment]
 MACOSX_DEPLOYMENT_TARGET = "10.12"
@@ -66,15 +79,29 @@ before-build = "python .github/scripts/ios-pyo3-config.py"
 PYO3_CONFIG_FILE = "$VIRTUAL_ENV/ryaml-pyo3.cfg"
 
 [tool.cibuildwheel.pyodide]
-build = "cp313-pyodide_wasm32"
+# Pyodide 314 is the first to tag wheels pyemscripten_2026_0_wasm32 (PEP 783),
+# which PyPI accepts; older Pyodide versions use platforms PyPI rejects.
+build = "cp314-pyodide_wasm32"
 xbuild-tools = ["rustc", "cargo"]
 
 [[tool.cibuildwheel.overrides]]
-select = "*-musllinux_*"
-# Older CPython builds report a GNU SOABI inside the musl container.
+select = "*-{many,musl}linux_*"
+# Install Rust before maturin's fallback installer, which picks the target from
+# SOABI: older CPython builds report a GNU SOABI inside the musl container, and
+# it doesn't know riscv64gc.
+# Also build LibYAML 0.2.5 (the version PyYAML's wheels bundle; distro packages
+# can be older and behave differently) so PyYAML builds its CSafeLoader where it
+# has no wheel (most architectures, and CPython 3.15). The tests compare against
+# it and are skipped without it.
 before-all = """
 curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/ryaml-rustup.sh &&
-sh /tmp/ryaml-rustup.sh -y --profile minimal
+sh /tmp/ryaml-rustup.sh -y --profile minimal &&
+curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/yaml-0.2.5.tar.gz https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz &&
+echo 'c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4  /tmp/yaml-0.2.5.tar.gz' | sha256sum -c - &&
+tar -xzf /tmp/yaml-0.2.5.tar.gz -C /tmp &&
+cd /tmp/yaml-0.2.5 &&
+./configure --disable-shared --with-pic &&
+make -j"$(nproc)" install
 """
 environment.PATH = "$HOME/.cargo/bin:$PATH"
 
@@ -92,6 +119,11 @@ test-sources = [
     "tests/test_wheel.py",
 ]
 test-command = "python -m pytest -p no:cacheprovider tests"
+
+[[tool.cibuildwheel.overrides]]
+# 32-bit Python on a 64-bit runner: cross-compile instead of building for the host.
+select = "*-win32"
+environment.CARGO_BUILD_TARGET = "i686-pc-windows-msvc"
 
 [[tool.cibuildwheel.overrides]]
 select = "*-android_x86_64"

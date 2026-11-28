@@ -28,10 +28,37 @@ jobs:
         include:
           - os: linux-intel
             runs-on: ubuntu-latest
+          - os: linux-i686
+            # 32-bit x86 containers run natively on x86_64 hosts.
+            runs-on: ubuntu-latest
+            archs: i686
           - os: linux-arm
             runs-on: ubuntu-24.04-arm
+          # GitHub has no hosted runners for these architectures (its arm64
+          # runners can't run 32-bit ARM code either), so they run under QEMU.
+          - os: linux-armv7l
+            runs-on: ubuntu-latest
+            archs: armv7l
+            qemu: arm
+          - os: linux-ppc64le
+            runs-on: ubuntu-latest
+            archs: ppc64le
+            qemu: ppc64le
+          - os: linux-s390x
+            runs-on: ubuntu-latest
+            archs: s390x
+            qemu: s390x
+          - os: linux-riscv64
+            runs-on: ubuntu-latest
+            archs: riscv64
+            qemu: riscv64
           - os: windows-intel
             runs-on: windows-latest
+            archs: AMD64
+          - os: windows-x86
+            runs-on: windows-latest
+            archs: x86
+            targets: i686-pc-windows-msvc
           - os: windows-arm
             runs-on: windows-11-arm
           - os: macos-intel
@@ -59,11 +86,17 @@ jobs:
             platform: ios
             archs: arm64_iphonesimulator
             targets: aarch64-apple-ios-sim
+          - os: ios-simulator-intel
+            # The x86_64 simulator only runs on Intel Macs.
+            runs-on: macos-15-intel
+            platform: ios
+            archs: x86_64_iphonesimulator
+            targets: x86_64-apple-ios
           - os: pyodide
             runs-on: ubuntu-latest
             platform: pyodide
-            # Pyodide's Emscripten build passes nightly Rust flags.
-            toolchain: nightly-2026-04-16
+            # The Rust version Pyodide 314's cross-build environment is built with.
+            toolchain: 1.93.0
             targets: wasm32-unknown-emscripten
 
     steps:
@@ -93,8 +126,18 @@ jobs:
           java-version: '17'
 
       - name: Initialize the iOS simulator service
-        if: matrix.os == 'ios-simulator'
+        if: startsWith(matrix.os, 'ios-simulator')
         run: xcrun simctl list devices available
+
+      - name: Register QEMU for emulated Linux builds
+        if: matrix.qemu
+        env:
+          QEMU_ARCH: ${{ matrix.qemu }}
+        # tonistiigi/binfmt:qemu-v10.2.3, the image docker/setup-qemu-action uses.
+        run: >-
+          docker run --rm --privileged
+          docker.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          --install "$QEMU_ARCH"
 
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.5
@@ -141,9 +184,37 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5.0.0
         with:
-          # unpacks all CIBW artifacts except pyodide into dist/
-          pattern: "!cibw-wheels-pyodide-*"
+          # unpacks all CIBW artifacts into dist/
+          pattern: cibw-*
           path: dist
           merge-multiple: true
+
+      - name: Check PyPI accepts every wheel's platform tag
+        # PyPI rejects the whole upload at the first wheel with an unsupported
+        # platform tag, so fail before uploading anything. Mirrors (a subset of)
+        # warehouse/utils/wheel.py.
+        shell: python3 {0}
+        run: |
+          import pathlib, re, sys
+
+          allowed = re.compile(
+              r"(many|musl)linux_\d+_\d+_(x86_64|i686|aarch64|armv7l|ppc64le|s390x|riscv64)"
+              r"|manylinux(1|2010)_(x86_64|i686)"
+              r"|manylinux2014_(x86_64|i686|aarch64|armv7l|ppc64|ppc64le|s390x)"
+              r"|win32|win_amd64|win_arm64"
+              r"|macosx_(10_\d+|(11|12|13|14|15|26|27)_0)_(x86_64|arm64|universal2)"
+              r"|ios_\d+_\d+_(arm64|x86_64)_(iphoneos|iphonesimulator)"
+              r"|android_\d+_(arm64_v8a|armeabi_v7a|x86|x86_64)"
+              r"|pyemscripten_\d+_\d+_wasm32"
+          )
+          wheels = sorted(pathlib.Path("dist").glob("*.whl"))
+          bad = [
+              wheel.name
+              for wheel in wheels
+              if not all(allowed.fullmatch(p) for p in wheel.stem.split("-")[-1].split("."))
+          ]
+          print(f"{len(wheels)} wheels")
+          if bad:
+              sys.exit("Platform tags PyPI rejects:\n" + "\n".join(bad))
 
       - uses: pypa/gh-action-pypi-publish@v1.14.3
