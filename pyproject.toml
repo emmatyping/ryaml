@@ -94,8 +94,9 @@ select = "*-{many,musl}linux_*"
 # can be older and behave differently) so PyYAML builds its CSafeLoader where it
 # has no wheel (most architectures, and CPython 3.15). The tests compare against
 # it and are skipped without it.
-# fetch() retries: container DNS lookups occasionally fail, which curl's --retry
-# doesn't cover (--retry-all-errors needs a newer curl than manylinux_2_28's).
+# fetch() retries transient network errors, including failed DNS lookups, which
+# curl's --retry doesn't cover (--retry-all-errors needs a newer curl than
+# manylinux_2_28's).
 before-all = """
 fetch() { for i in 1 2 3 4 5; do curl --proto '=https' --tlsv1.2 -fsSL -o "$1" "$2" && return 0; sleep $((i * 5)); done; return 1; } &&
 fetch /tmp/ryaml-rustup.sh https://sh.rustup.rs &&
