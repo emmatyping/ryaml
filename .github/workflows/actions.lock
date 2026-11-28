@@ -11,6 +11,7 @@ workflows:
         - 'astral-sh/setup-uv@v10.4.0'
         - 'dtolnay/rust-toolchain@stable'
     '.github/workflows/main.yaml':
+        - 'actions/cache@v4.3.0'
         - 'actions/checkout@v5.1.0'
         - 'actions/download-artifact@v5.0.0'
         - 'actions/setup-java@v4.9.1'

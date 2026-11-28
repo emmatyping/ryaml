@@ -50,8 +50,9 @@ include = [
 # rustup has no native Rust toolchain for musl on i686 or armv7, and no
 # standard library at all for s390x musl.
 skip = "*-musllinux_{i686,armv7l,s390x}"
-test-groups = ["test"]
-test-command = "python -m pytest {project}/tests"
+test-groups = ["cibw-test"]
+# worksteal balances the long property-based tests across workers.
+test-command = "python -m pytest -n auto --dist worksteal {project}/tests"
 # These architectures run under QEMU, where the suite takes several minutes per
 # wheel, so only test one regular and one free-threaded build of each.
 test-skip = "cp31[1235]*-*linux_{armv7l,ppc64le,s390x,riscv64}"
@@ -107,6 +108,9 @@ cd /tmp/yaml-0.2.5 &&
 make -j"$(nproc)" install
 """
 environment.PATH = "$HOME/.cargo/bin:$PATH"
+# CI mounts a cached directory here (CIBW_CONTAINER_ENGINE in main.yaml); one
+# subdirectory per image, since manylinux and musllinux builds can't share.
+environment.CARGO_TARGET_DIR = "/cargo-target/$AUDITWHEEL_PLAT"
 
 [[tool.cibuildwheel.overrides]]
 select = "*-{android,ios,pyodide}_*"
@@ -129,6 +133,12 @@ select = "*-win32"
 environment.CARGO_BUILD_TARGET = "i686-pc-windows-msvc"
 
 [[tool.cibuildwheel.overrides]]
+# x86_64 wheels are cross-compiled on Apple Silicon runners.
+select = "*-macosx_x86_64"
+inherit.environment = "append"
+environment.CARGO_BUILD_TARGET = "x86_64-apple-darwin"
+
+[[tool.cibuildwheel.overrides]]
 select = "*-android_x86_64"
 inherit.environment = "append"
 environment.CARGO_BUILD_TARGET = "x86_64-linux-android"
@@ -145,6 +155,11 @@ test = [
     "pytest>=9.0",
     # 6.0.4 merge-key regression: yaml/pyyaml#953, #1013
     "pyyaml>=6.0.3,!=6.0.4",
+]
+# Wheel tests in cibuildwheel run in parallel.
+cibw-test = [
+    {include-group = "test"},
+    "pytest-xdist>=3.5",
 ]
 # Tools used in CI. Installed from the hash-pinned pylock.<env>.toml files
 # Hatch generates for the `lint` and `audit` environments below.

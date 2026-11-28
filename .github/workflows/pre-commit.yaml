@@ -1,13 +1,16 @@
 name: pre-commit
 
+# Runs on every pull request (including ones stacked on other branches): it
+# checks every file and takes well under a minute.
 on:
   push:
     branches:
       - main
   pull_request:
-    branches:
-      - main
-      - dev
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 
 permissions: {}
 

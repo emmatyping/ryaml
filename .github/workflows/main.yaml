@@ -1,14 +1,41 @@
 name: Build and upload to PyPI
 
+# Pull requests and pushes only build when something that goes into a wheel (or
+# this workflow) changes. Pull requests skip the slow QEMU-emulated
+# architectures; they build on pushes to main, releases, the weekly schedule and
+# manual runs (`gh workflow run main.yaml --ref <branch>` for a full build of a
+# branch).
 on:
   workflow_dispatch:
   pull_request:
+    paths:
+      - "src/**"
+      - "py-src/**"
+      - "tests/**"
+      - "libyaml-safer"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "pyproject.toml"
+      - ".github/scripts/**"
+      - ".github/workflows/main.yaml"
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "py-src/**"
+      - "tests/**"
+      - "libyaml-safer"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "pyproject.toml"
+      - ".github/scripts/**"
+      - ".github/workflows/main.yaml"
   release:
     types:
       - published
+  schedule:
+    - cron: "41 4 * * 2"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -34,24 +61,6 @@ jobs:
             archs: i686
           - os: linux-arm
             runs-on: ubuntu-24.04-arm
-          # GitHub has no hosted runners for these architectures (its arm64
-          # runners can't run 32-bit ARM code either), so they run under QEMU.
-          - os: linux-armv7l
-            runs-on: ubuntu-latest
-            archs: armv7l
-            qemu: arm
-          - os: linux-ppc64le
-            runs-on: ubuntu-latest
-            archs: ppc64le
-            qemu: ppc64le
-          - os: linux-s390x
-            runs-on: ubuntu-latest
-            archs: s390x
-            qemu: s390x
-          - os: linux-riscv64
-            runs-on: ubuntu-latest
-            archs: riscv64
-            qemu: riscv64
           - os: windows-intel
             runs-on: windows-latest
             archs: AMD64
@@ -61,10 +70,12 @@ jobs:
             targets: i686-pc-windows-msvc
           - os: windows-arm
             runs-on: windows-11-arm
-          - os: macos-intel
-            runs-on: macos-15-intel
-          - os: macos-arm
+          - os: macos
+            # Apple Silicon builds both; x86_64 wheels are tested under Rosetta.
+            # macOS runners are the scarcest, so use as few jobs as possible.
             runs-on: macos-latest
+            archs: arm64 x86_64
+            targets: x86_64-apple-darwin
           - os: android-intel
             runs-on: ubuntu-latest
             platform: android
@@ -76,22 +87,14 @@ jobs:
             platform: android
             archs: arm64_v8a
             targets: aarch64-linux-android
-          - os: ios-device
+          - os: ios
+            # Only the arm64 simulator wheel can be tested on this runner;
+            # cibuildwheel builds the device and x86_64 simulator wheels
+            # without testing them.
             runs-on: macos-26
             platform: ios
-            archs: arm64_iphoneos
-            targets: aarch64-apple-ios
-          - os: ios-simulator
-            runs-on: macos-26
-            platform: ios
-            archs: arm64_iphonesimulator
-            targets: aarch64-apple-ios-sim
-          - os: ios-simulator-intel
-            # The x86_64 simulator only runs on Intel Macs.
-            runs-on: macos-15-intel
-            platform: ios
-            archs: x86_64_iphonesimulator
-            targets: x86_64-apple-ios
+            archs: arm64_iphoneos arm64_iphonesimulator x86_64_iphonesimulator
+            targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
           - os: pyodide
             runs-on: ubuntu-latest
             platform: pyodide
@@ -105,7 +108,11 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      # Linux wheels build inside manylinux/musllinux containers, which install
+      # their own Rust (see before-all in pyproject.toml), so the host toolchain
+      # and its cache are only needed elsewhere.
       - name: install Rust
+        if: runner.os != 'Linux' || matrix.platform
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.toolchain || 'stable' }}
@@ -113,10 +120,28 @@ jobs:
 
       - name: cache rust
         # Never restore caches into builds that get published to PyPI.
-        if: github.event_name != 'release'
+        if: (runner.os != 'Linux' || matrix.platform) && github.event_name != 'release'
         uses: Swatinem/rust-cache@v2.9.3 # zizmor: ignore[cache-poisoning] skipped for releases via `if`
         with:
           key: wheel-build-${{ matrix.os }}
+
+      - name: Restore the container cargo cache
+        if: runner.os == 'Linux' && !matrix.platform && github.event_name != 'release'
+        uses: actions/cache/restore@v4.3.0 # zizmor: ignore[cache-poisoning] skipped for releases via `if`
+        with:
+          path: ${{ runner.temp }}/cibw-cargo
+          key: cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-
+            cibw-cargo-${{ matrix.os }}-
+
+      - name: Cache cibuildwheel downloads
+        # Python installers, verified against hashes pinned in cibuildwheel.
+        if: github.event_name != 'release'
+        uses: actions/cache@v4.3.0 # zizmor: ignore[cache-poisoning] skipped for releases via `if`
+        with:
+          path: ${{ runner.temp }}/cibw-cache
+          key: cibw-cache-${{ matrix.os }}-v4.3.5
 
       - name: Set up Java for the Android testbed
         if: matrix.platform == 'android'
@@ -126,11 +151,81 @@ jobs:
           java-version: '17'
 
       - name: Initialize the iOS simulator service
-        if: startsWith(matrix.os, 'ios-simulator')
+        if: matrix.platform == 'ios'
         run: xcrun simctl list devices available
 
-      - name: Register QEMU for emulated Linux builds
-        if: matrix.qemu
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_PLATFORM: ${{ matrix.platform || 'auto' }}
+          CIBW_ARCHS: ${{ matrix.archs || 'auto' }}
+          CIBW_CACHE_PATH: ${{ runner.temp }}/cibw-cache
+          # Share a cargo registry and target directory with the Linux build
+          # containers (CARGO_TARGET_DIR is set in pyproject.toml), so they don't
+          # rebuild every dependency from scratch. Ignored on other platforms.
+          CIBW_CONTAINER_ENGINE: >-
+            docker; create_args:
+            --volume=${{ runner.temp }}/cibw-cargo/registry:/root/.cargo/registry
+            --volume=${{ runner.temp }}/cibw-cargo/target:/cargo-target
+
+      - name: Save the container cargo cache
+        # Only from main, so pull requests can't fill or poison it.
+        if: >-
+          runner.os == 'Linux' && !matrix.platform
+          && (github.event_name == 'push' || github.event_name == 'schedule')
+        run: |
+          # The containers write as root. Drop ryaml's own build artifacts, which
+          # change every commit, and keep the dependencies.
+          sudo find "$RUNNER_TEMP/cibw-cargo/target" -depth -name '*ryaml*' -exec rm -rf {} +
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/cibw-cargo"
+          du -sh "$RUNNER_TEMP/cibw-cargo"/*
+
+      - if: >-
+          runner.os == 'Linux' && !matrix.platform
+          && (github.event_name == 'push' || github.event_name == 'schedule')
+        uses: actions/cache/save@v4.3.0
+        with:
+          path: ${{ runner.temp }}/cibw-cargo
+          key: cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}
+          path: ./wheelhouse/*.whl
+
+  build_wheels_emulated:
+    name: Build wheels for ${{ matrix.os }}
+    # QEMU-emulated builds take 20-40 minutes each, so pull requests skip them.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub has no hosted runners for these architectures (its arm64
+        # runners can't run 32-bit ARM code either), so they run under QEMU.
+        include:
+          - os: linux-armv7l
+            archs: armv7l
+            qemu: arm
+          - os: linux-ppc64le
+            archs: ppc64le
+            qemu: ppc64le
+          - os: linux-s390x
+            archs: s390x
+            qemu: s390x
+          - os: linux-riscv64
+            archs: riscv64
+            qemu: riscv64
+
+    steps:
+      - uses: actions/checkout@v5.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Register QEMU
         env:
           QEMU_ARCH: ${{ matrix.qemu }}
         # tonistiigi/binfmt:qemu-v10.2.3, the image docker/setup-qemu-action uses.
@@ -139,15 +234,41 @@ jobs:
           docker.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
           --install "$QEMU_ARCH"
 
+      - name: Restore the container cargo cache
+        if: github.event_name != 'release'
+        uses: actions/cache/restore@v4.3.0 # zizmor: ignore[cache-poisoning] skipped for releases via `if`
+        with:
+          path: ${{ runner.temp }}/cibw-cargo
+          key: cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-
+            cibw-cargo-${{ matrix.os }}-
+
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.5
         env:
-          CIBW_PLATFORM: ${{ matrix.platform || 'auto' }}
-          CIBW_ARCHS: ${{ matrix.archs || 'auto' }}
+          CIBW_ARCHS: ${{ matrix.archs }}
+          CIBW_CONTAINER_ENGINE: >-
+            docker; create_args:
+            --volume=${{ runner.temp }}/cibw-cargo/registry:/root/.cargo/registry
+            --volume=${{ runner.temp }}/cibw-cargo/target:/cargo-target
+
+      - name: Save the container cargo cache
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        run: |
+          sudo find "$RUNNER_TEMP/cibw-cargo/target" -depth -name '*ryaml*' -exec rm -rf {} +
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/cibw-cargo"
+          du -sh "$RUNNER_TEMP/cibw-cargo"/*
+
+      - if: github.event_name == 'push' || github.event_name == 'schedule'
+        uses: actions/cache/save@v4.3.0
+        with:
+          path: ${{ runner.temp }}/cibw-cargo
+          key: cibw-cargo-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
 
       - uses: actions/upload-artifact@v4.6.2
         with:
-          name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}
+          name: cibw-wheels-${{ matrix.os }}-emulated
           path: ./wheelhouse/*.whl
 
   build_sdist:
@@ -175,7 +296,7 @@ jobs:
           path: dist/*.tar.gz
 
   upload_pypi:
-    needs: [build_wheels, build_sdist]
+    needs: [build_wheels, build_wheels_emulated, build_sdist]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
