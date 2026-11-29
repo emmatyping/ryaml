@@ -17,7 +17,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.0'
         - 'dtolnay/rust-toolchain@master'
-        - 'pypa/cibuildwheel@v3.3.0'
+        - 'pypa/cibuildwheel@v4.3.5'
         - 'pypa/gh-action-pypi-publish@v1.14.3'
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pre-commit.yaml':
@@ -47,14 +47,14 @@ dependencies:
         commit: 'sha1-cf277c60eb25467037889841efdb72551f06f6c3'
         owner_id: 44036562
         repo_id: 196057608
+    'actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97':
+        ref: 'v7.0.0'
+        commit: 'sha1-5fda3b95a4ea91299a34e894583c3862153e4b97'
+        owner_id: 44036562
+        repo_id: 192625525
     'actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405':
         ref: 'v6.2.0'
         commit: 'sha1-a309ff8b426b58ec0e2a45f0f869d46889d02405'
-        owner_id: 44036562
-        repo_id: 192625525
-    'actions/setup-python@v6':
-        ref: 'v6'
-        commit: 'sha1-ece7cb06caefa5fff74198d8649806c4678c61a1'
         owner_id: 44036562
         repo_id: 192625525
     'actions/upload-artifact@v7.0.2':
@@ -82,13 +82,13 @@ dependencies:
         commit: 'sha1-5fa07d19c267d19e29f4341f10fdf7f516375038'
         owner_id: 9919
         repo_id: 1217640442
-    'pypa/cibuildwheel@v3.3.0':
-        ref: 'v3.3.0'
-        commit: 'sha1-63fd63b352a9a8bdcc24791c9dbee952ee9a8abc'
+    'pypa/cibuildwheel@v4.3.5':
+        ref: 'v4.3.5'
+        commit: 'sha1-f9b966cfadf4109556cadc5bb39ddb72d0ce664e'
         owner_id: 647025
         repo_id: 85508223
         uses:
-            - 'actions/setup-python@v6'
+            - 'actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97'
     'pypa/gh-action-pypi-publish@v1.14.3':
         ref: 'v1.14.3'
         commit: 'sha1-7245906fb61fa33a13554f9d5fb856fe61758086'

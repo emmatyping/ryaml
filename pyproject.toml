@@ -9,7 +9,7 @@ name = "ryaml"
 version = "0.6.0"
 description = "A pyyaml compatible YAML 1.1 parser in Rust."
 readme = "README.md"
-requires-python = ">=3.10,<4"
+requires-python = ">=3.11,<4"
 license = {text = "MIT"}
 keywords = ["yaml", "parsing"]
 authors = [
@@ -18,11 +18,11 @@ authors = [
 classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Rust",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Development Status :: 4 - Beta",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
@@ -155,12 +155,16 @@ run-cov = ["install-project", "coverage run -m pytest{env:HATCH_TEST_ARGS:} {arg
 cov-combine = "coverage combine"
 cov-report = "coverage report"
 
+# Explicit so the matrix follows requires-python instead of Hatch's built-in
+# default (which still includes 3.10).
+[[tool.hatch.envs.hatch-test.matrix]]
+python = ["3.15", "3.15t", "3.14", "3.14t", "3.13", "3.12", "3.11"]
+
 # uv only accepts lockfile names of the form pylock.<name>.toml with no dots in
 # <name>, and Hatch has no dot-free env-name placeholder, so map each matrix
 # Python explicitly.
 [tool.hatch.envs.hatch-test.overrides]
 matrix.python.lock-filename = [
-    { value = "locks/pylock.hatch-test-py3-10.toml", if = ["3.10"] },
     { value = "locks/pylock.hatch-test-py3-11.toml", if = ["3.11"] },
     { value = "locks/pylock.hatch-test-py3-12.toml", if = ["3.12"] },
     { value = "locks/pylock.hatch-test-py3-13.toml", if = ["3.13"] },
