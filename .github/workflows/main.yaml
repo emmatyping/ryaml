@@ -46,6 +46,8 @@ permissions: {}
 jobs:
   build_wheels:
     name: Build wheels for ${{ matrix.os }}
+    # EXPERIMENT: only the riscv64 comparison runs on this branch.
+    if: false
     runs-on: ${{ matrix.runs-on }}
     permissions:
       contents: read
@@ -214,16 +216,7 @@ jobs:
         # GitHub has no hosted runners for these architectures (its arm64
         # runners can't run 32-bit ARM code either), so they run under QEMU.
         include:
-          - os: linux-armv7l
-            archs: armv7l
-            qemu: arm
-          - os: linux-ppc64le
-            archs: ppc64le
-            qemu: ppc64le
-          - os: linux-s390x
-            archs: s390x
-            qemu: s390x
-          - os: linux-riscv64
+          - os: linux-riscv64-qemu
             archs: riscv64
             qemu: riscv64
 
@@ -279,8 +272,38 @@ jobs:
           name: cibw-wheels-${{ matrix.os }}-emulated
           path: ./wheelhouse/*.whl
 
+  # EXPERIMENT: the same riscv64 build on a native RISE RISC-V runner
+  # (https://riscv-runners.riseproject.dev), to compare with QEMU emulation above.
+  # No cargo-cache mounts: the runner uses Docker-in-Docker, so host paths
+  # may not be visible to the daemon.
+  build_wheels_riscv_native:
+    name: Build wheels for riscv64-native
+    runs-on: ubuntu-24.04-riscv
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Runner info
+        run: |
+          uname -m; nproc; free -h; docker version --format '{{.Server.Version}}'; python3 --version
+
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_ARCHS: riscv64
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cibw-wheels-riscv64-native
+          path: ./wheelhouse/*.whl
+
   build_sdist:
     name: Build source distribution
+    if: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -309,7 +332,7 @@ jobs:
     environment: pypi
     permissions:
       id-token: write
-    if: github.event_name == 'release' && github.event.action == 'published'
+    if: false
     steps:
       - uses: actions/download-artifact@v8.0.2
         with:
