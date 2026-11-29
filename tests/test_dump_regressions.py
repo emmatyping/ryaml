@@ -260,13 +260,18 @@ def test_deep_nesting_like_pyyaml_within_both_limits(kind):
 def test_deep_nesting_in_a_thread_with_a_small_stack(kind):
     # The limit holds whatever the thread's stack size (musl gives threads
     # 128 KB): the dumper traverses nested values without native recursion.
+    # Build (and free) the values outside the thread: CPython frees nested
+    # containers recursively, and on musl that alone overflows a 128 KB stack
+    # at a few hundred levels on some architectures (e.g. ppc64le).
     import threading
+    within = _nested(MAX_DEPTH, "x", kind)
+    beyond = _nested(MAX_DEPTH + 1, "x", kind)
     results = []
 
     def dump():
         try:
-            results.append(ryaml.dumps(_nested(MAX_DEPTH, "x", kind)).count("x"))
-            ryaml.dumps(_nested(MAX_DEPTH + 1, "x", kind))
+            results.append(ryaml.dumps(within).count("x"))
+            ryaml.dumps(beyond)
         except RecursionError:
             results.append("RecursionError")
 
@@ -614,10 +619,16 @@ doc = [[s] * 1000 for _ in range(40)]
 # build reserves over 1 GiB of address space for its allocator at startup.
 limit = psutil.Process().memory_info().vms + (512 << 20)
 resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+# QEMU user-mode emulation accepts setrlimit(RLIMIT_AS) but doesn't apply it.
+if resource.getrlimit(resource.RLIMIT_AS)[0] != limit:
+    print("RLIMIT_AS not enforced")
+    raise SystemExit
 try:
     ryaml.dumps(doc)
 except MemoryError:
     print("MemoryError")
 """
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    if result.stdout.strip() == "RLIMIT_AS not enforced":
+        pytest.skip("RLIMIT_AS is not enforced here (e.g. QEMU user-mode emulation)")
     assert (result.returncode, result.stdout.strip()) == (0, "MemoryError"), result.stderr
