@@ -1,5 +1,6 @@
 """Test cases to prevent regressions in compatibility with pyyaml"""
 
+import io
 import math
 import textwrap
 import ryaml
@@ -66,37 +67,46 @@ def approx_equal(a, b, rel_tol=1e-9):
         return len(a) == len(b) and all(approx_equal(x, y) for x, y in zip(a, b))
     return a == b
 
+def _outcome(load, text):
+    try:
+        return load(text), None
+    except Exception as e:
+        return None, type(e)
+
+
+# Every ryaml entry point that loads a whole stream, checked against CSafeLoader.
+RYAML_LOAD_ALL = {
+    "RSafeLoader": lambda text: list(yaml.load_all(text, Loader=RSafeLoader)),
+    "loads_all": ryaml.loads_all,
+    "loads_all(bytes)": lambda text: ryaml.loads_all(text.encode("utf-8")),
+    "load_all": lambda text: ryaml.load_all(io.StringIO(text)),
+}
+
+
 def compare(text):
-    pyyaml_val = pyyaml_exc = None
-    ryaml_val = ryaml_exc = None
+    pyyaml_val, pyyaml_exc = _outcome(
+        lambda t: list(yaml.load_all(t, Loader=CSafeLoader)), text)
 
-    try:
-        pyyaml_val = list(yaml.load_all(text, Loader=CSafeLoader))
-    except Exception as e:
-        pyyaml_exc = type(e)
+    for name, load in RYAML_LOAD_ALL.items():
+        ryaml_val, ryaml_exc = _outcome(load, text)
 
-    try:
-        ryaml_val = list(yaml.load_all(text, Loader=RSafeLoader))
-    except Exception as e:
-        ryaml_exc = type(e)
+        both_succeeded = (pyyaml_exc is None) and (ryaml_exc is None)
+        both_failed    = (pyyaml_exc is not None) and (ryaml_exc is not None)
 
-    both_succeeded = (pyyaml_exc is None) and (ryaml_exc is None)
-    both_failed    = (pyyaml_exc is not None) and (ryaml_exc is not None)
-
-    assert both_succeeded or both_failed, (
-        f"One raised, one didn't:\n"
-        f"  pyyaml: {pyyaml_exc or pyyaml_val!r}\n"
-        f"  ryaml:  {ryaml_exc  or ryaml_val!r}\n"
-        f"  input:  {text!r}"
-    )
-
-    if both_succeeded:
-        assert approx_equal(pyyaml_val, ryaml_val), (
-            f"Result mismatch:\n"
-            f"  pyyaml: {pyyaml_val!r}\n"
-            f"  ryaml:  {ryaml_val!r}\n"
+        assert both_succeeded or both_failed, (
+            f"One raised, one didn't ({name}):\n"
+            f"  pyyaml: {pyyaml_exc or pyyaml_val!r}\n"
+            f"  ryaml:  {ryaml_exc  or ryaml_val!r}\n"
             f"  input:  {text!r}"
         )
+
+        if both_succeeded:
+            assert approx_equal(pyyaml_val, ryaml_val), (
+                f"Result mismatch ({name}):\n"
+                f"  pyyaml: {pyyaml_val!r}\n"
+                f"  ryaml:  {ryaml_val!r}\n"
+                f"  input:  {text!r}"
+            )
 
 
 @pytest.mark.skipif(
@@ -153,3 +163,26 @@ def test_structured_values(value):
     except Exception:
         return  # pyyaml couldn't serialize it, skip
     compare(text)
+
+
+# Streams built only from the parts around documents: whitespace, comments,
+# markers and a BOM, with an occasional scalar. Empty and near-empty streams
+# have zero or one documents and are easy to get wrong.
+stream_parts = st.sampled_from([
+    "", " ", "\t", "\n", "\r\n", "# c", "# c\n", "---", "--- ", "---\n",
+    "...", "...\n", "--- ...", "%YAML 1.1\n", "\ufeff", "a", "a\n", "~",
+])
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or CSafeLoader is None,
+    reason="needs LibYAML-backed PyYAML; libyaml inconsistent on Windows",
+)
+@given(st.lists(stream_parts, max_size=6).map("".join))
+@settings(max_examples=1000)
+def test_document_boundaries(text):
+    compare(text)
+    expected, expected_exc = _outcome(lambda t: yaml.load(t, Loader=CSafeLoader), text)
+    actual, actual_exc = _outcome(ryaml.loads, text)
+    assert (expected_exc is None) == (actual_exc is None), (text, expected_exc, actual_exc)
+    assert approx_equal(expected, actual), (text, expected, actual)

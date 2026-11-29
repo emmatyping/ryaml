@@ -112,11 +112,6 @@ def check(text, name, expected, actual):
         )
 
 
-def ryaml_loads_all(text):
-    # The native API returns None rather than [] for empty input.
-    return ryaml.loads_all(text) or []
-
-
 def compare(text, single=False):
     """Every document, through RSafeLoader and the native ryaml.loads_all; with
     `single`, also yaml.load/ryaml.loads (get_single_data, which requires
@@ -124,7 +119,7 @@ def compare(text, single=False):
     expected = outcome(lambda t: list(yaml.load_all(t, Loader=SafeLoader)), text)
     check(text, "RSafeLoader load_all", expected,
           outcome(lambda t: list(yaml.load_all(t, Loader=RSafeLoader)), text))
-    check(text, "ryaml.loads_all", expected, outcome(ryaml_loads_all, text))
+    check(text, "ryaml.loads_all", expected, outcome(ryaml.loads_all, text))
     if single:
         expected = outcome(lambda t: yaml.load(t, Loader=SafeLoader), text)
         check(text, "RSafeLoader load", expected,

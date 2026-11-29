@@ -14,10 +14,6 @@ from helpers import (
 def test_valid_yamls_from_test_suite(ts: YamlTestSuite) -> None:
     source = ts.in_yaml.read_text("utf-8")
     actual = ryaml.loads_all(source)
-    if source == "":
-        # The native API's existing empty-stream return convention is None.
-        assert actual is None
-        actual = []
     # JSON fixtures cannot express YAML 1.1 dates, binary data, sets or tuples.
     expected = load_reference(source)
     assert _is_nan(actual) == _is_nan(expected), (
