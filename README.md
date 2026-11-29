@@ -8,20 +8,21 @@ ryaml
 ryaml is a Python library that wraps a Rust yaml parser, [libyaml-safer](https://github.com/simonask/libyaml-safer),
 to quickly and safely parse and dump yaml to and from Python objects.
 
-The project is *drop-in compatible* with PyYAML, meaning that any behavior differences are a bug and should be reported against this project.
+The project is *drop-in compatible* with PyYAML's `CSafeLoader` and `CSafeDumper`, meaning that any behavior differences are a bug and should be reported against this project.
 
 Like PyYAML, this library implements the YAML 1.1 specification.
 
 ## Installation
 
-We ship binary wheels for Windows, Linux, and macOS, so as long as you are using Python 3.11+,
-you can run:
+We ship binary wheels for Linux (manylinux and musllinux), Windows, macOS, Android, iOS,
+and Pyodide (WebAssembly), including free-threaded CPython builds, so as long as you are
+using Python 3.11+, you can run:
 
 ```
 $ python -m pip install ryaml
 ```
 
-Otherwise, you will need to build from source. To do so, first install Rust 1.41 stable.
+Otherwise, you will need to build from source. To do so, first install Rust 1.89 or newer.
 
 Then you should be able to just
 
@@ -37,9 +38,9 @@ Or if you want to build a wheel:
 $ git clone https://github.com/emmatyping/ryaml
 $ cd ryaml
 $ python -m pip install maturin
-$ maturin build --release --no-sdist
-# OR if you want an abi3 wheel (compatible with Python 3.11+)
-$ maturin build --release --no-sdist --cargo-extra-args="--features=abi3"
+$ maturin build --release
+# OR if you want an abi3 wheel (compatible with Python 3.11+, except free-threaded builds)
+$ maturin build --release --features abi3
 ```
 
 And a wheel will be created in `target/wheels` which you can install.
@@ -48,7 +49,7 @@ And a wheel will be created in `target/wheels` which you can install.
 
 The API of `ryaml` is very similar to that of `json` in the standard library:
 
-You can use `ryaml.loads` to read from a `str`:
+You can use `ryaml.loads` to read from a `str` (or UTF-8/UTF-16 `bytes`):
 
 ```python
 import ryaml
@@ -64,8 +65,7 @@ import ryaml
 s = ryaml.dumps({ 'key' : None })
 print(s)
 # prints:
-# ---
-# key: ~
+# key: null
 ```
 
 There are also `ryaml.load` and `ryaml.load_all` to read yaml document(s) from files:
@@ -93,7 +93,24 @@ assert len(docs) == 2
 assert docs[0]['a']['key'] is None
 ```
 
-`ryaml.load_all` will, as seen above, load multiple documents from a single file.
+`ryaml.load_all` will, as seen above, load multiple documents from a single file, and `ryaml.loads_all`
+does the same for a `str`.
+
+### Using ryaml with PyYAML
+
+If you already use PyYAML, pass `ryaml.RSafeLoader` or `ryaml.RSafeDumper` in place of `CSafeLoader`
+or `CSafeDumper`:
+
+```python
+import yaml
+import ryaml
+obj = yaml.load('key: [10, "hi"]', Loader=ryaml.RSafeLoader)
+print(yaml.dump(obj, Dumper=ryaml.RSafeDumper))
+# prints:
+# key:
+# - 10
+# - hi
+```
 
 ### Custom representers
 
@@ -126,6 +143,9 @@ ConfigDumper.add_representer(timedelta, represent_duration)
 
 config = {"path": PurePath("config.yaml"), "timeout": timedelta(minutes=25)}
 print(ryaml.dumps(config, Dumper=ConfigDumper))
+# prints:
+# path: config.yaml
+# timeout: 1500
 ```
 
 Pass the same class as `Dumper=` to `ryaml.dump` or `yaml.dump`. The module-level
@@ -141,10 +161,27 @@ dumping the rest of the data.
 
 The nodes a representer returns are written as PyYAML's `CSafeDumper` writes them,
 with three differences: ryaml raises `TypeError` for anything that is not a node,
-which `CSafeDumper` silently leaves out; it writes subclasses of the node classes,
-as PyYAML's pure-Python `SafeDumper` does; and for a `bytes` tag or value that is
-not UTF-8 it raises `UnicodeDecodeError`, where `CSafeDumper` raises `MemoryError`.
+which `CSafeDumper` silently leaves out of sequences and otherwise rejects with
+`EmitterError`; it writes subclasses of the node classes, as PyYAML's pure-Python
+`SafeDumper` does, where `CSafeDumper` treats them as non-nodes; and for a `bytes`
+tag or value that is not UTF-8 it raises `UnicodeDecodeError`, where `CSafeDumper`
+raises `MemoryError`.
 
+## Performance
+
+ryaml is faster than PyYAML's `CSafeLoader` and `CSafeDumper` on all the files in our
+[benchmarks](https://github.com/emmatyping/ryaml/tree/main/benchmark), which also has instructions for running them yourself.
+
+## Development
+
+Tests are run with [Hatch](https://hatch.pypa.io/), which installs from the hash-pinned
+lockfiles in `locks/`:
+
+```shell
+$ hatch test                  # current Python
+$ hatch test --python 3.14t   # a specific Python, e.g. free-threaded 3.14
+$ hatch run lint:run          # pre-commit: rustfmt, clippy, zizmor and others
+```
 
 ## Thanks
 
