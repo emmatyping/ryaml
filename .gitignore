@@ -6,3 +6,4 @@
 **/*.so
 .benchmarks/
 .hypothesis/
+/wheelhouse
