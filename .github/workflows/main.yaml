@@ -152,7 +152,7 @@ jobs:
 
       - name: Set up Java for the Android testbed
         if: matrix.platform == 'android'
-        uses: actions/setup-java@v4.9.1
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '17'
