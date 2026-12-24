@@ -9,7 +9,7 @@ workflows:
     '.github/workflows/audit.yaml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.0'
-        - 'dtolnay/rust-toolchain@stable'
+        - 'dtolnay/rust-toolchain@master'
     '.github/workflows/main.yaml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -25,7 +25,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.0'
-        - 'dtolnay/rust-toolchain@stable'
+        - 'dtolnay/rust-toolchain@master'
         - 'swatinem/rust-cache@v2.9.3'
 dependencies:
     'actions/cache@v6.1.0':
@@ -71,11 +71,6 @@ dependencies:
     'dtolnay/rust-toolchain@master':
         ref: 'master'
         commit: 'sha1-df2a88e9fe4098bad09cb42c3dec7187f15861fc'
-        owner_id: 1940490
-        repo_id: 260749683
-    'dtolnay/rust-toolchain@stable':
-        ref: 'stable'
-        commit: 'sha1-39008827e6b4319a349e9a42dfc90579dd25f1ca'
         owner_id: 1940490
         repo_id: 260749683
     'github/gh-actions-lock@verify/v0.5.1':

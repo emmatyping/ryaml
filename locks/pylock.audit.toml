@@ -127,9 +127,9 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6
 
 [[packages]]
 name = "filelock"
-version = "4.2.12"
-sdist = { url = "https://files.pythonhosted.org/packages/52/aa/8ccff8da9a27e089727fcffd3c5b61708383217e47eb1e1b8af37b1dd166/filelock-4.2.12.tar.gz", upload-time = 2026-11-18T01:20:03Z, size = 680837, hashes = { sha256 = "7e7da24d3ac39268b0f156e56870001de44886318f092f9d851e692f7114d6dd" } }
-wheels = [{ url = "https://files.pythonhosted.org/packages/8a/c9/eb6b6528c7edb958d4c24ac47a8b94113d9de36e4cfc6eecd599b1a4f349/filelock-4.2.12-py3-none-any.whl", upload-time = 2026-11-18T01:20:02Z, size = 222442, hashes = { sha256 = "21decfec02f116ed4c954433cdb31f28c3b346b784543177b6d7059da2702ee9" } }]
+version = "4.6.1"
+sdist = { url = "https://files.pythonhosted.org/packages/33/44/5d37914469482422d81588e1fa7b887f4ce7766bff6cae20fa3c954f306e/filelock-4.6.1.tar.gz", upload-time = 2026-12-15T00:35:53Z, size = 771746, hashes = { sha256 = "b72b07931ad7e6033dd8c056d539727a97ada691de0b78cdc4c6cdc917fcc5c0" } }
+wheels = [{ url = "https://files.pythonhosted.org/packages/27/2d/cbdad25dc8ade52160e1fae87031eec54e819efe1e8d2ea59e7c48428c22/filelock-4.6.1-py3-none-any.whl", upload-time = 2026-12-15T00:35:51Z, size = 250431, hashes = { sha256 = "0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091" } }]
 
 [[packages]]
 name = "idna"
