@@ -10,6 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 abi3 = ["pyo3/abi3-py311"]
+abi3t = ["pyo3/abi3t-py315"]
 
 [dependencies]
 libyaml-safer = { path = "./libyaml-safer"}
