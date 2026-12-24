@@ -2541,7 +2541,7 @@ pub fn dumps_to_string<'py>(
 fn output_to_str<'py>(py: Python<'py>, output: &[u8]) -> PyResult<Bound<'py, PyString>> {
     let len = pyo3::ffi::Py_ssize_t::try_from(output.len())
         .map_err(|_| pyo3::exceptions::PyOverflowError::new_err("output is too long"))?;
-    if cfg!(feature = "abi3") || !output.is_ascii() {
+    if cfg!(any(feature = "abi3", feature = "abi3t")) || !output.is_ascii() {
         // SAFETY: `output` holds `len` bytes; CPython decodes and checks them.
         let object = unsafe {
             pyo3::ffi::PyUnicode_DecodeUTF8(output.as_ptr().cast(), len, std::ptr::null())
@@ -2553,7 +2553,7 @@ fn output_to_str<'py>(py: Python<'py>, output: &[u8]) -> PyResult<Bound<'py, PyS
                 .expect("PyUnicode_DecodeUTF8 returns a str")
         });
     }
-    #[cfg(not(feature = "abi3"))]
+    #[cfg(not(any(feature = "abi3", feature = "abi3t")))]
     // SAFETY: PyUnicode_New(len, 127) makes a compact ASCII string with room
     // for `len` bytes (plus the NUL it writes), whose data we fill before
     // anyone else can see it.
@@ -2564,7 +2564,7 @@ fn output_to_str<'py>(py: Python<'py>, output: &[u8]) -> PyResult<Bound<'py, PyS
         std::ptr::copy_nonoverlapping(output.as_ptr(), data, output.len());
         Ok(object.cast_into_unchecked::<PyString>())
     }
-    #[cfg(feature = "abi3")]
+    #[cfg(any(feature = "abi3", feature = "abi3t"))]
     unreachable!("the limited API has no PyUnicode_New")
 }
 

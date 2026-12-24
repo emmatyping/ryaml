@@ -130,6 +130,13 @@ test-sources = [
 test-command = "python -m pytest -p no:cacheprovider tests"
 
 [[tool.cibuildwheel.overrides]]
+# abi3audit doesn't support abi3t yet: it rejects the module's own PyModExport_*
+# entry point (https://github.com/pypa/abi3audit/issues/215). Remove this once it
+# does. The abi3 wheel, built with 3.11, is still audited.
+select = "cp315t-*"
+audit-command = ""
+
+[[tool.cibuildwheel.overrides]]
 # Starting xdist workers on Windows costs more than it saves for this suite
 # (17 s serial vs 25 s with -n auto per wheel).
 select = "*-win*"

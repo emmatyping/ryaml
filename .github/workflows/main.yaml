@@ -176,6 +176,27 @@ jobs:
             --volume=${{ runner.temp }}/cibw-cargo/registry:/root/.cargo/registry
             --volume=${{ runner.temp }}/cibw-cargo/target:/cargo-target
 
+      - name: Build stable ABI wheels
+        # Fallbacks for Python versions without a wheel of their own; installers
+        # prefer the version-specific wheels, which are faster. CPython 3.11
+        # builds the abi3 wheel, which cibuildwheel reuses to test 3.14 and 3.15;
+        # 3.15t builds the abi3t one (3.15+, with or without the GIL).
+        # Don't enable abi3t alone with both 3.15 and 3.15t: cibuildwheel would
+        # build the same wheel twice and fail.
+        # Android, iOS and Pyodide only get version-specific wheels.
+        if: ${{ !matrix.platform }}
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_BUILD: "cp311-* cp314-* cp315-* cp315t-*"
+          CIBW_CONFIG_SETTINGS: "build-args=--features=abi3,abi3t"
+          CIBW_ARCHS: ${{ matrix.archs || 'auto' }}
+          CIBW_CACHE_PATH: ${{ runner.temp }}/cibw-cache
+          PIP_CACHE_DIR: ${{ runner.temp }}/cibw-cache/pip
+          CIBW_CONTAINER_ENGINE: >-
+            docker; create_args:
+            --volume=${{ runner.temp }}/cibw-cargo/registry:/root/.cargo/registry
+            --volume=${{ runner.temp }}/cibw-cargo/target:/cargo-target
+
       - name: Save the container cargo cache
         # Only from main, so pull requests can't fill or poison it.
         if: >-
@@ -255,6 +276,23 @@ jobs:
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.3.5
         env:
+          CIBW_ARCHS: ${{ matrix.archs }}
+          CIBW_CONTAINER_ENGINE: >-
+            docker; create_args:
+            --volume=${{ runner.temp }}/cibw-cargo/registry:/root/.cargo/registry
+            --volume=${{ runner.temp }}/cibw-cargo/target:/cargo-target
+
+      - name: Build stable ABI wheels
+        # Fallbacks for Python versions without a wheel of their own; installers
+        # prefer the version-specific wheels, which are faster. CPython 3.11
+        # builds the abi3 wheel, which cibuildwheel reuses to test 3.14 and 3.15;
+        # 3.15t builds the abi3t one (3.15+, with or without the GIL).
+        # Don't enable abi3t alone with both 3.15 and 3.15t: cibuildwheel would
+        # build the same wheel twice and fail.
+        uses: pypa/cibuildwheel@v4.3.5
+        env:
+          CIBW_BUILD: "cp311-* cp314-* cp315-* cp315t-*"
+          CIBW_CONFIG_SETTINGS: "build-args=--features=abi3,abi3t"
           CIBW_ARCHS: ${{ matrix.archs }}
           CIBW_CONTAINER_ENGINE: >-
             docker; create_args:
