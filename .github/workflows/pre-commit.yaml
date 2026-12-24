@@ -32,8 +32,9 @@ jobs:
         enable-cache: false
 
     - name: Install stable
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@master
       with:
+        toolchain: stable
         components: rustfmt, clippy
     - name: cache rust
       uses: Swatinem/rust-cache@v2.9.3
