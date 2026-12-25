@@ -162,7 +162,7 @@ jobs:
         run: xcrun simctl list devices available
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_PLATFORM: ${{ matrix.platform || 'auto' }}
           CIBW_ARCHS: ${{ matrix.archs || 'auto' }}
@@ -185,7 +185,7 @@ jobs:
         # build the same wheel twice and fail.
         # Android, iOS and Pyodide only get version-specific wheels.
         if: ${{ !matrix.platform }}
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_BUILD: "cp311-* cp314-* cp315-* cp315t-*"
           CIBW_CONFIG_SETTINGS: "build-args=--features=abi3,abi3t"
@@ -274,7 +274,7 @@ jobs:
             cibw-cargo-${{ matrix.os }}-
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_ARCHS: ${{ matrix.archs }}
           CIBW_CONTAINER_ENGINE: >-
@@ -289,7 +289,7 @@ jobs:
         # 3.15t builds the abi3t one (3.15+, with or without the GIL).
         # Don't enable abi3t alone with both 3.15 and 3.15t: cibuildwheel would
         # build the same wheel twice and fail.
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_BUILD: "cp311-* cp314-* cp315-* cp315t-*"
           CIBW_CONFIG_SETTINGS: "build-args=--features=abi3,abi3t"
