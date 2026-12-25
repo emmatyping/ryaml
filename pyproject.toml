@@ -1,6 +1,7 @@
 [build-system]
 requires = [
-    "maturin>=1,<2",
+    # 1.17.0 ignores the Android target when cross-compiling, so builds fail.
+    "maturin>=1,!=1.17.0,<2",
 ]
 build-backend = "maturin"
 
@@ -129,6 +130,13 @@ test-sources = [
 test-command = "python -m pytest -p no:cacheprovider tests"
 
 [[tool.cibuildwheel.overrides]]
+# abi3audit doesn't support abi3t yet: it rejects the module's own PyModExport_*
+# entry point (https://github.com/pypa/abi3audit/issues/215). Remove this once it
+# does. The abi3 wheel, built with 3.11, is still audited.
+select = "cp315t-*"
+audit-command = ""
+
+[[tool.cibuildwheel.overrides]]
 # Starting xdist workers on Windows costs more than it saves for this suite
 # (17 s serial vs 25 s with -n auto per wheel).
 select = "*-win*"
@@ -161,7 +169,9 @@ test = [
     "psutil>=7.0",
     "pytest>=9.0",
     # 6.0.4 merge-key regression: yaml/pyyaml#953, #1013
-    "pyyaml>=6.0.3,!=6.0.4",
+    # 6.0.5 keeps only the last of several `<<` keys in a mapping; ryaml still
+    # merges them all, like 6.0.3.
+    "pyyaml>=6.0.3,!=6.0.4,!=6.0.5",
 ]
 # Wheel tests in cibuildwheel run in parallel.
 cibw-test = [
@@ -177,7 +187,8 @@ audit = ["pip-audit>=2.10"]
 # Supply-chain cooldown: ignore releases newer than this.
 exclude-newer = "7 days"
 # TODO: add `no-build = true` (wheels only; uv still builds ryaml itself) once
-# PyYAML 6.0.5 ships: 6.0.3 has no CPython 3.15 wheels and 6.0.4 is excluded above.
+# ryaml's tests pass with PyYAML 6.0.5: 6.0.3 has no CPython 3.15 wheels, and
+# 6.0.4 and 6.0.5 are excluded above.
 
 [tool.uv.pip]
 # Make Hatch's lockfiles valid on every platform, not just the one that ran `hatch lock`.

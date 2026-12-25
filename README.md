@@ -41,6 +41,9 @@ $ python -m pip install maturin
 $ maturin build --release
 # OR if you want an abi3 wheel (compatible with Python 3.11+, except free-threaded builds)
 $ maturin build --release --features abi3
+# OR if you want an abi3t wheel (compatible with Python 3.15+, including free-threaded builds;
+# must be built with Python 3.15+)
+$ maturin build --release --features abi3t
 ```
 
 And a wheel will be created in `target/wheels` which you can install.

@@ -64,7 +64,9 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
 
       # --locked builds with the Cargo.lock published in the cargo-deny crate;
       # cargo verifies every crate against its crates.io checksum.
