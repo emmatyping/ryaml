@@ -1,7 +1,8 @@
 [build-system]
 requires = [
-    # 1.17.0 ignores the Android target when cross-compiling, so builds fail.
-    "maturin>=1,!=1.17.0,<2",
+    # Since 1.17.0, maturin rejects cibuildwheel's Android Python because it
+    # doesn't report the build machine's OS. Remove the cap once that is fixed.
+    "maturin>=1,<1.17",
 ]
 build-backend = "maturin"
 
