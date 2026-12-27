@@ -11,9 +11,11 @@ import base64
 import datetime as dt
 import math
 import os
+from urllib.parse import unquote
 
 import pytest
 import ryaml
+from ryaml import _scalars
 
 yaml = pytest.importorskip("yaml")
 
@@ -203,6 +205,67 @@ def test_explicit_tag_on_value_mapping(kind, data):
     """`!!tag {=: 'text'}` constructs the scalar from the `=` key's value."""
     text = data.draw(STRATEGIES[kind])
     assert_matches_pyyaml(f"k: !!{kind} {{=: {single_quoted(text)}}}\n")
+
+
+def construct_binary(construct, text):
+    try:
+        return ("ok", construct(text))
+    except yaml.constructor.ConstructorError as e:
+        return ("error", str(e))
+
+
+@SETTINGS
+@given(st.one_of(base64_text, st.text(max_size=10)))
+def test_python_binary_constructor(text):
+    """Rust decodes ASCII itself, so documents reach only part of this."""
+    def reference(text):
+        node = yaml.ScalarNode("tag:yaml.org,2002:binary", text)
+        return yaml.constructor.SafeConstructor().construct_yaml_binary(node)
+
+    assert construct_binary(_scalars.binary, text) == construct_binary(reference, text)
+
+
+def escaped(octets):
+    return "".join(f"%{octet:02x}" for octet in octets)
+
+
+def octet_sequence(first, last, continuations):
+    """Octets libyaml accepts as one character: it only checks lead and
+    continuation bits, so these include overlong forms and surrogates."""
+    return st.tuples(
+        st.integers(first, last), *[st.integers(0x80, 0xBF)] * continuations
+    ).map(escaped)
+
+
+tags = st.lists(
+    st.one_of(
+        st.text("abc123", min_size=1, max_size=3),
+        st.characters(min_codepoint=0x80, exclude_categories=["Cs"])
+        .map(lambda c: escaped(c.encode())),
+        octet_sequence(0xC0, 0xDF, 1),
+        octet_sequence(0xE0, 0xEF, 2),
+        octet_sequence(0xF0, 0xF7, 3),
+    ),
+    min_size=1, max_size=5,
+).map("".join)
+
+
+@SETTINGS
+@given(tags)
+def test_tag_escapes(tag):
+    """Escaped octets in a tag decode, or fail to, exactly like PyYAML's."""
+    source = f"!{tag} x"
+    with pytest.raises((UnicodeDecodeError, yaml.constructor.ConstructorError)) as expected:
+        yaml.load(source, Loader=CSafeLoader)
+    for load in LOADERS.values():
+        with pytest.raises(expected.type) as actual:
+            load(source)
+        if expected.type is UnicodeDecodeError:
+            # These hold the tag's octets and where decoding failed.
+            assert actual.value.args == expected.value.args
+        else:
+            # PyYAML's message has the tag's repr, ryaml's the tag as it is.
+            assert f"'!{unquote(tag)}'" in str(actual.value)
 
 
 def double_quoted(text):
