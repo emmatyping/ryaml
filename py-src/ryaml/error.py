@@ -31,17 +31,18 @@ class _MarkedErrorMixin:
         if isinstance(context, str) and context_mark is None and problem is None:
             problem = context
             context = None
-        self.context = context
-        self.context_mark = context_mark
-        self.problem = problem
-        self.problem_mark = problem_mark
-        self.note = note
         parts = []
         if context is not None:
             parts.append(str(context))
         if problem is not None:
             parts.append(str(problem))
         super().__init__("\n".join(parts) if parts else "")
+        # PyYAML's __init__ takes the message as the context, so set these after it.
+        self.context = context
+        self.context_mark = context_mark
+        self.problem = problem
+        self.problem_mark = problem_mark
+        self.note = note
 
 
 if _HAS_YAML:
