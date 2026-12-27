@@ -151,7 +151,7 @@ CARGO_TARGET_DIR=target/fuzz \
   --interpreter .venv-fuzz/bin/python --out target/fuzz/wheels
 
 uv pip install --python .venv-fuzz/bin/python --no-deps --force-reinstall \
-  target/fuzz/wheels/ryaml-0.6.0-cp312-cp312-manylinux_2_34_x86_64.whl
+  target/fuzz/wheels/ryaml-0.6.1-cp312-cp312-manylinux_2_34_x86_64.whl
 ```
 
 The wheel filename above is the one produced on this Linux x86-64 machine;

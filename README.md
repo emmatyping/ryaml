@@ -22,12 +22,14 @@ using Python 3.11+, you can run:
 $ python -m pip install ryaml
 ```
 
-Otherwise, you will need to build from source. To do so, first install Rust 1.89 or newer.
+On Linux, Windows and macOS, pip prefers a wheel built for your CPython version.
+If none is available, pip can use a stable ABI wheel. We ship `abi3` wheels for
+CPython 3.11+ with the GIL and `abi3t` wheels for CPython 3.15+ with or without the GIL.
 
-Then you should be able to just
+To build from source, install Rust 1.89 or newer, then run the following commands.
 
 ```shell
-$ git clone https://github.com/emmatyping/ryaml
+$ git clone --recurse-submodules https://github.com/emmatyping/ryaml
 $ cd ryaml
 $ python -m pip install .
 ```
@@ -35,9 +37,9 @@ $ python -m pip install .
 Or if you want to build a wheel:
 
 ```shell
-$ git clone https://github.com/emmatyping/ryaml
+$ git clone --recurse-submodules https://github.com/emmatyping/ryaml
 $ cd ryaml
-$ python -m pip install maturin
+$ python -m pip install "maturin>=1,<1.17"
 $ maturin build --release
 # OR if you want an abi3 wheel (compatible with Python 3.11+, except free-threaded builds)
 $ maturin build --release --features abi3
